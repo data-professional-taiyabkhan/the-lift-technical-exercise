@@ -1,0 +1,14 @@
+## **What is wrong with the original code**
+
+1. **The SQL query is built from request values.** `child_id` and `days` are joined into the SQL text, which could let a caller change the query’s filters and read records they shouldn’t. Use parameterized queries for SQLite, or the Supabase query builder as in the rewrite below. 
+2. **A Supabase key is hard-coded.** If it is a real secret key, anyone who obtains it could use its privileges. I would treat it as a real committed key, rotate it, and keep its replacement in a secure backend setting. In this snippet, the key is unused; the code connects to SQLite instead.  
+3. **No authentication or child-access check is shown.** The route accepts any `child_id`, but doesn’t show that the caller is signed in or allowed to see that child’s records. If no other middleware or database policy protects it, someone could request another child’s data.  
+4. **It connects to the wrong kind of database for the described application.** `sqlite3.connect("lift.db")` opens a local SQLite file. The exercise describes Supabase/Postgres, so this route would not fetch from the database described in the brief.  
+5. **The response labels a field child name not pseudonyms.** In a system where we use pseudonyms labeling a real name it is a warning sign.   
+6. **The date filter may not mean “the last seven days” consistently.** It uses SQLite’s date function and compares that date with `created_at`, which is a timestamp. The intended time window and timezone should be defined explicitly.  
+7. **Errors are hidden and can look like success.** The bare `except:` catches any error while building the results and returns `{"status": "ok", "data": []}`. A failure is then indistinguishable from “no check-ins.” The `try` also starts too late to catch database connection or query errors.  
+8. **The database connection isn’t closed.** Each request opens one, but there’s no cleanup. Repeated requests can waste database resources.  
+9. **The inputs don’t have clear validation rules.** The route doesn’t explicitly declare or limit `child_id` and `days`. For example, there’s no stated maximum for `days`. FastAPI uses type annotations and validation rules to parse and check query parameters.   
+10. **The success and error responses have different shapes.** A successful request returns a list; the error path returns a dictionary. Clients would have to handle two different formats.  
+11. **There’s no explicit result limit or pagination.** A request could return a large amount of data.   
+12. **It prints the child ID in an error message.** Even if the ID is pseudonymous, it’s better not to log child-related identifiers unless the application has a clear need and safe logging rules.
